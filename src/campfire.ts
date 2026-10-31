@@ -1,25 +1,21 @@
+import type { JournalEntry, Recipe } from "types/content";
 import type { Line, RGB } from "types/global";
 import type { MenuSection } from "shell";
 import type { WindowContent } from "window";
 
 import { DIM, FG } from "palette";
-import { escapeHtml } from "window";
+import { escapeHtml, stars } from "window";
 
-// placeholder recipes (for proof of concept), the first few of which are favourites
-const RECIPES = [
-    "Lorem Ipsum Stew", "Dolor Sit Curry", "Slow-Roasted Consectetur Tart with Adipiscing Elit & Tempor Glaze",
-    "Adipiscing Gnocchi", "Elit Sed Soup",
-    "Eiusmod Flatbread", "Tempor Dumplings", "Incididunt Salad",
+import COOKBOOK from "recipes";
+
+const { journal: JOURNAL, recipes: RECIPES } = COOKBOOK;
+const BY_SLUG = new Map(RECIPES.map(recipe => [recipe.slug, recipe]));
+
+// tabs of cookbook, by course (as in Overview.base of recipe vault), each shown only if it has recipes
+const COURSES: [string, string][] = [
+    ["main", "mains"], ["side", "sides"], ["dessert", "desserts"], ["starter", "starters"],
+    ["component", "components"], ["drink", "drinks"],
 ];
-const FAVOURITES = 3;
-
-/**
- * Convert title into name usable in URLs & as a command, eg. "Lorem Ipsum Stew" to "lorem-ipsum-stew".
- *
- * @param title title
- * @returns name
- */
-const slug = (title: string): string => title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
 /**
  * Get menu of campfire: cookbook & journal, then favourite recipes (starred, beside icon where there is room).
@@ -27,20 +23,23 @@ const slug = (title: string): string => title.toLowerCase().replace(/[^a-z0-9]+/
  * @param accent accent colour of campfire
  * @returns sections of menu
  */
-export const campfireMenu = (accent: RGB): MenuSection[] => [
-    {
-        entries: ["cookbook", "journal"].map(name => ({ label: [{ color: accent, text: name }], name })),
-    },
-    {
-        aside: true,
-        entries: RECIPES.slice(0, FAVOURITES).map(title => ({
-            label: [{ color: FG, text: title.toLowerCase() }],
-            marker: { color: accent, text: "★ " },
-            name: slug(title),
-        })),
-        heading: [{ color: DIM, text: "favourites:" }],
-    },
-];
+export const campfireMenu = (accent: RGB): MenuSection[] => {
+    const favourites = RECIPES.filter(({ favourite }) => favourite);
+    return [
+        {
+            entries: ["cookbook", "journal"].map(name => ({ label: [{ color: accent, text: name }], name })),
+        },
+        ...favourites.length === 0 ? [] : [{
+            aside: true,
+            entries: favourites.map(({ slug, title }) => ({
+                label: [{ color: FG, text: title.toLowerCase() }],
+                marker: { color: accent, text: "★ " },
+                name: slug,
+            })),
+            heading: [{ color: DIM, text: "favourites:" }],
+        }],
+    ];
+};
 
 /**
  * Get lines describing campfire, shown above its menu.
@@ -53,57 +52,142 @@ export const campfireIntro = (): Line[] => [
 ];
 
 /**
- * Get placeholder body of recipe window, showing off typography of recipes.
+ * Shorten cooking time for index, eg. "1h + 4h soaking time" to "1h+", & "2.5h (see notes)" to "2.5h".
  *
- * @param title title of recipe
+ * @param time cooking time
+ * @returns short cooking time
+ */
+const shortTime = (time: string): string => {
+    const start = /^~?\s*[\d.]+\s*(?:(?:-|to)\s*[\d.]+\s*)?(?:h|hr|hrs|hours?|min|mins|minutes?)(?:\s*[\d.]+\s*min)?/i
+        .exec(time)?.[0];
+    if (start === undefined) return time;
+    return start.replace(/\s+/g, "") + (time.slice(start.length).includes("+") ? "+" : "");
+};
+
+/**
+ * Describe servings of recipe, eg. "2-3" as "serves 2-3", but "12 buns" as it is.
+ *
+ * @param servings servings
+ * @returns HTML of servings (or empty if not applicable)
+ */
+const servingsText = (servings: string): string => {
+    if (/^n\/a$/i.test(servings.trim())) return "";
+    const people = /^(?:roughly |~)?\d+(?:\s*(?:-|to)\s*\d+)?(?:,|$)/.test(servings);
+    return escapeHtml(people ? `serves ${servings}` : servings);
+};
+
+/**
+ * Get journal entries of recipe.
+ *
+ * @param slug slug of recipe
+ * @returns entries naming recipe, newest first
+ */
+const cooksOf = (slug: string): JournalEntry[] =>
+    JOURNAL.filter(({ recipes }) => recipes.some(recipe => recipe.slug === slug));
+
+/**
+ * Get HTML of entry of cookbook: title (linking to window of recipe), & at right its meal types, cooking time, &
+ * whether it is vegan or untried.
+ *
+ * @param recipe recipe
+ * @returns HTML of entry
+ */
+const indexEntry = ({ kinds, slug, time, title, untried, vegan }: Recipe): string => {
+    const byline = kinds.join(", ");
+    const details = [time === undefined ? "" : shortTime(time), vegan ? "vegan" : "", untried ? "untried" : ""]
+        .filter(Boolean);
+    return `<li data-title="${escapeHtml(title)}" data-byline="${escapeHtml(byline)}">`
+        + `<a href="#campfire/${slug}">${escapeHtml(title)}</a><span class="dim"><span class="byline">${
+            escapeHtml(byline)}</span>${details.map(detail => ` · ${escapeHtml(detail)}`).join("")}</span></li>`;
+};
+
+/**
+ * Get HTML of body of cookbook: a filter box over tabs of recipes by course (all of them first), each under its own
+ * heading where tabs aren't shown (eg. without scripts).
+ *
  * @returns HTML of body
  */
-const recipeBody = (title: string): string => `
-    <h2>${escapeHtml(title)}</h2>
-    <p class="dim">1h · serves 4 · vegan · <span class="accent">#lorem #ipsum</span></p>
-    <h3><span class="dim">## </span>Ingredients</h3>
-    <ul class="checklist">
-        ${["2 tins lorem ipsum", "1 handful dolor sit amet", "3 cloves consectetur", "1/2 tsp adipiscing elit",
-            "Sed do eiusmod tempor, to taste"].map(item =>
-            `<li><label><input type="checkbox" /><span>${item}</span></label></li>`).join("")}
-    </ul>
-    <h3><span class="dim">## </span>Method</h3>
-    <ol>
-        <li>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et
-            dolore magna aliqua.</li>
-        <li>Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo
-            consequat, for 20 minutes.</li>
-        <li>Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur.
-            Excepteur sint occaecat cupidatat non proident.</li>
-        <li>Sunt in culpa qui officia deserunt mollit anim id est laborum.</li>
-    </ol>
-    <h3><span class="dim">## </span>Notes</h3>
-    <ul>
-        <li>Curabitur pretium tincidunt lacus; nulla gravida orci a odio.</li>
-        <li>Adapted from <a href="https://example.com" target="_blank" rel="noopener">[lorem ipsum]</a>.</li>
-    </ul>`;
+const cookbookBody = (): string => {
+    const panels = [
+        { id: "all", label: "all", recipes: RECIPES },
+        ...COURSES.map(([course, label]) => ({
+            id: course, label, recipes: RECIPES.filter(({ courses }) => courses.includes(course)),
+        })).filter(({ recipes }) => recipes.length > 0),
+    ];
+    return `
+        <h2>Cookbook</h2>
+        <label class="filter"><span class="dim">grep</span><input type="search" placeholder=""
+            aria-label="Find recipes" autocomplete="off" spellcheck="false" /></label>
+        <div class="tabs" role="tablist" hidden>${panels.map(({ id, label, recipes }, i) => `
+            <button role="tab" id="tab-${id}" aria-controls="panel-${id}" aria-selected="${(i === 0).toString()}"
+                >${label} <span class="count">${recipes.length.toString()}</span></button>`).join("")}
+        </div>
+        ${panels.map(({ id, label, recipes }) => `
+            <section class="tab-panel" role="tabpanel" id="panel-${id}" aria-labelledby="tab-${id}">
+                <h3><span class="dim">## </span>${label}</h3>
+                ${recipes.length === 0 ? `<p class="dim">none</p>` : `
+                    <ul class="index">${recipes.map(indexEntry).join("")}</ul>
+                    <p class="dim no-matches">no matches</p>`}
+            </section>`).join("")}`;
+};
 
-// placeholder body of cookbook window: a filter box, & every recipe, linking to its window
-const COOKBOOK_BODY = `
-    <h2>Cookbook</h2>
-    <label class="filter"><span class="dim">grep</span><input type="search" placeholder=""
-        aria-label="Find recipes" autocomplete="off" spellcheck="false" /></label>
-    <ul class="index">
-        ${RECIPES.map((title, i) => `<li data-title="${escapeHtml(title)}"><a href="#campfire/${slug(title)}">${
-            escapeHtml(title)}</a><span class="dim">${i % 2 ? "45min" : "1h"} · ${
-            i % 3 ? "vegan" : "vegetarian"}</span></li>`)
-            .join("")}
-    </ul>
-    <p class="dim no-matches">no matches</p>`;
+/**
+ * Get HTML of link to page elsewhere, in brackets.
+ *
+ * @param url URL
+ * @param text text of link
+ * @returns HTML of link
+ */
+const external = (url: string, text: string): string =>
+    `<a href="${escapeHtml(url)}" target="_blank" rel="noopener">[${escapeHtml(text)}]</a>`;
 
-// placeholder body of journal window: dated entries, linking to their recipes
-const JOURNAL_BODY = `
+/**
+ * Get HTML of body of recipe window: its title & meta line (time, servings, whether vegan or untried, rating, &
+ * tags), its body as published, how often it has been cooked, & where it came from.
+ *
+ * @param recipe recipe
+ * @returns HTML of body
+ */
+const recipeBody = (recipe: Recipe): string => {
+    const { body, publish, rating, servings, source, tags, time, title, untried, vegan } = recipe;
+    const cooks = cooksOf(recipe.slug);
+    const meta = [
+        time && escapeHtml(time),
+        servings && servingsText(servings),
+        vegan && "vegan",
+        untried && "untried",
+        cooks.length > 0 && `cooked ${cooks.length.toString()}×`,
+        rating !== undefined && stars(rating),
+        tags.length > 0 && `<span class="accent">${tags.map(tag => `#${escapeHtml(tag)}`).join(" ")}</span>`,
+    ].filter(Boolean);
+    const from = source?.url ? external(source.url, source.text) : source && escapeHtml(source.text);
+    const credit = publish === "card"
+        ? `<p class="dim">Ingredients &amp; notes only; for the method, see ${from ?? "the original"}.</p>`
+        : from === undefined ? "" : `<p class="dim">Source: ${from}</p>`;
+    return `
+        <h2>${escapeHtml(title)}</h2>
+        <p class="dim">${meta.join(" · ")}</p>
+        ${body}
+        ${cooks.length === 0 ? "" : `
+            <h3><span class="dim">## </span>Cooked</h3>
+            <ul>${cooks.map(({ date, rating: score }) => `<li><a href="#campfire/journal">${date}</a>${
+                score === undefined ? "" : ` ${stars(score)}`}</li>`).join("")}</ul>`}
+        ${credit}`;
+};
+
+/**
+ * Get HTML of body of journal: its entries, newest first, each dated & naming its recipes (linking to those
+ * published).
+ *
+ * @returns HTML of body
+ */
+const journalBody = (): string => `
     <h2>Journal</h2>
-    ${RECIPES.slice(0, 4).map((title, i) => `
-        <h3><span class="dim">${(10 - i).toString().padStart(2, "0")}-10-2026 · </span><a
-            href="#campfire/${slug(title)}">${escapeHtml(title)}</a></h3>
-        <p>Lorem ipsum dolor sit amet, consectetur adipiscing elit; sed do eiusmod tempor incididunt ut labore.</p>`)
-        .join("")}`;
+    ${JOURNAL.length === 0 ? `<p class="dim">nothing cooked yet</p>` : JOURNAL.map(({ body, date, rating, recipes }) => `
+        <h3><span class="dim">${date} · </span>${recipes.map(({ published, slug, title }) => published
+            ? `<a href="#campfire/${slug}">${escapeHtml(title)}</a>`
+            : escapeHtml(title)).join(", ")}${rating === undefined ? "" : ` ${stars(rating)}`}</h3>
+        ${body ?? ""}`).join("")}`;
 
 /**
  * Get contents of window opened from campfire.
@@ -112,8 +196,8 @@ const JOURNAL_BODY = `
  * @returns contents of window (or undefined if there is no such item)
  */
 export const campfireWindow = (name: string): WindowContent | undefined => {
-    if (name === "cookbook") return { body: COOKBOOK_BODY, title: "campfire/cookbook" };
-    if (name === "journal") return { body: JOURNAL_BODY, title: "campfire/journal" };
-    const title = RECIPES.find(recipe => slug(recipe) === name);
-    return title === undefined ? undefined : { body: recipeBody(title), title: `campfire/${name}` };
+    if (name === "cookbook") return { body: cookbookBody(), title: "campfire/cookbook" };
+    if (name === "journal") return { body: journalBody(), title: "campfire/journal" };
+    const recipe = BY_SLUG.get(name);
+    return recipe && { body: recipeBody(recipe), title: `campfire/${name}` };
 };

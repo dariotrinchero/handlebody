@@ -39,3 +39,10 @@ declare module "content/pages" {
 	const value: Page[];
 	export default value;
 }
+
+// recipe vault (see scripts/bakeRecipes.js) is baked into module data at compile time
+declare module "recipes" {
+	import type { JournalEntry, Recipe } from "types/content";
+	const value: { recipes: Recipe[]; journal: JournalEntry[] };
+	export default value;
+}

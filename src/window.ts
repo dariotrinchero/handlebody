@@ -42,6 +42,21 @@ export const escapeHtml = (text: string): string =>
     text.replace(/[&<>"]/g, ch => ({ "\"": "&quot;", "&": "&amp;", "<": "&lt;", ">": "&gt;" })[ch] ?? ch);
 
 /**
+ * Draw rating as five stars, filled in quarters (eg. "★★★★¾" for 4.75), the filled ones in their own colour, &
+ * the empty ones dim.
+ *
+ * @param rating rating, in [0, 5]
+ * @returns HTML of stars
+ */
+export const stars = (rating: number): string => {
+    const whole = Math.floor(rating);
+    const quarters = Math.round(4 * (rating - whole));
+    const empty = 5 - whole - (quarters > 0 ? 1 : 0);
+    return `<span class="stars">${"★".repeat(whole)}${["", "¼", "½", "¾"][quarters] ?? ""}</span>`
+        + `<span class="dim">${"☆".repeat(empty)}</span>`;
+};
+
+/**
  * Format colour for CSS.
  *
  * @param color colour, with components in [0, 1]

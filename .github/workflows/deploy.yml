@@ -4,6 +4,12 @@ on:
   push:
     branches:
       - main
+  # sent by the recipe vault's repo (dariotrinchero/recipes) on pushes to its main branch, so that recipes edited
+  # there reach the site (see "Recipes" in README.md)
+  repository_dispatch:
+    types:
+      - recipes-updated
+  workflow_dispatch:
 
 jobs:
   # media (eg. sounds), which Neocities' free plan won't host, go to the repo's GitHub Pages site instead, at
@@ -39,6 +45,13 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      # the recipe vault (public, so needing no token), baked into the campfire (see scripts/bakeRecipes.js)
+      - name: Check out recipe vault
+        uses: actions/checkout@v5
+        with:
+          repository: dariotrinchero/recipes
+          path: recipes
+
       - name: Set up Node.js
         uses: actions/setup-node@v5
         with:
@@ -51,6 +64,8 @@ jobs:
         run: npm test
 
       - name: Build
+        env:
+          RECIPES_DIR: recipes
         run: npm run build
 
       - name: Upload to Neocities

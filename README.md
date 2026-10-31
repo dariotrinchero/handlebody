@@ -34,7 +34,8 @@ webpage in the browser. Changes to the build scripts themselves require restarti
 - `src/window.ts` opens text-mode windows (DOM, styled in `src/style.css` to match the CRT) over the screen, whose
   behaviour follows from classes in their markup (eg. `.index` & `.filter` for a list filtered by
   `src/fuzzy.ts`), & `src/route.ts` keeps what is shown (eg. `#campfire/cookbook`) in the URL.
-- `src/campfire.ts` holds the contents of the campfire: its menu & windows (placeholders, for now).
+- `src/campfire.ts` holds the contents of the campfire: its menu, & windows of the cookbook, its recipes, & the
+  cooking journal (see [Recipes](#recipes)).
 - `src/whoami.ts` holds the contents of whoami: a neofetch-style card beside the nametag.
 - `src/garden.ts` holds the contents of the garden of its own (so far, only its description).
 - `src/pages.ts` adds pages of the content vault with menu entries of their own to the menus of their destinations.
@@ -116,6 +117,35 @@ npm test        # tests of the validator (also run in CI, before building)
 [`handle`](tools/handle/README.md), in `tools/handle/`, is a terminal tool for keeping the reading & watching lists:
 adding things (from Open Library, Zotero & Wikidata), marking them started, finished or dropped, rating them, &
 editing them, by the same rules as the build.
+
+## Recipes
+
+The campfire's recipes come from another Obsidian vault, in a repo of its own
+([dariotrinchero/recipes](https://github.com/dariotrinchero/recipes)), which `scripts/bakeRecipes.js` reads at build
+time from `RECIPES_DIR` (relative to this repo; by default `../recipes`, beside it), & `src/campfire.ts` imports as
+`recipes`. Dev builds without the vault go without recipes; production builds fail. A recipe is any note with `tags`
+outside `Templates/`, `Journal/` & `Images/` (as the vault's `Overview.base` has it); its slug (& URL,
+`#campfire/<slug>`) comes from its filename, eg. `B’s Garlic Flatbread` → `bs-garlic-flatbread`.
+
+How much of a recipe is published follows its `Publish:` field (`full`, `card`, or `hidden`), which defaults by its
+`Source:`, & the build prints how many recipes each covers:
+- **hidden:** tagged `todo`.
+- **card:** from elsewhere: a URL, a book (a quoted title, or "… by …"), Instagram, or a meal kit, or citing a book
+  (`[@citekey]`). Cards show the meta line, tags, ingredients & notes, & link to the original for the method.
+- **full:** everything else (eg. `Original`, or a friend's name), including any images embedded (from `Images/`,
+  deployed to `campfire/images/`).
+
+Also left out are list items tagged `#todo`, citations, & notes of just "None". Wikilinks between recipes link to
+their windows, & are dimmed where the recipe isn't published. Tagging a recipe `favourite` puts it in the campfire's
+menu, & `untried` marks it so; `rating:` (1–5) shows as stars.
+
+The cooking journal is `Journal/` in the vault: one note per cook (eg. `Journal/2026-10-02 Pasteis de Nata.md`), with
+`date:`, `recipes: ["[[Pasteis de Nata]]"]`, & optionally `rating:` & `photo:`, its body being what to say about it.
+
+In CI, `deploy.yml` checks the vault out into `./recipes`. Pushes to the vault's `main` branch redeploy the site
+through its `redeploy-site.yml` workflow, which sends a `repository_dispatch` (`recipes-updated`) using a
+fine-grained token scoped to this repo (Contents: read & write), kept as the `HANDLEBODY_DISPATCH_TOKEN` secret of the
+recipes repo.
 
 ## Deploying
 

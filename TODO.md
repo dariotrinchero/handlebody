@@ -78,13 +78,13 @@ containing the window's markup.
 ## Content build
 
 `scripts/bakeContent.js` so far bakes frontmatter into module data. Still to do:
-- **Bodies & pages:** `build/<dest>/<slug>.html` per entry, & index pages; recipes as one more collection (from
-  `RECIPES_DIR`).
+- **Bodies & pages:** `build/<dest>/<slug>.html` per entry, & index pages (recipes too: `build/campfire/<slug>.html`,
+  `index.html` & `journal.html`, from what `scripts/bakeRecipes.js` already renders).
 - **Feeds:** iNaturalist observations (`api.inaturalist.org/v1/observations?user_id=…`, no key), fetched at
   build with a fallback snapshot so an outage doesn't fail the deploy, & joined with `garden/` notes by
   `inaturalist` id. GPX files become elevation sparklines.
-- **Triggers:** pushes to the recipe vault redeploy the site (see [Pipeline](#pipeline) under Campfire); a nightly
-  schedule (& `workflow_dispatch`) picks up iNaturalist & Anki (see [isiXhosa vocab](#isixhosa-vocab)).
+- **Triggers:** a nightly schedule picks up iNaturalist & Anki (see [isiXhosa vocab](#isixhosa-vocab)); recipe
+  pushes & `workflow_dispatch` already redeploy.
 - Maybe: a `workflow_dispatch` action running `hdl add` (taking the top match) from the GitHub app on the phone.
 
 ---
@@ -150,25 +150,13 @@ a list of favourites, & a cooking journal. `src/campfire.ts` still shows placeho
 
 ### Pipeline
 
-`scripts/bakeRecipes.js` (or a collection of `bakeContent.js`) reads the vault from `RECIPES_DIR` (default
-`../recipes`):
-- **Parsing:** frontmatter via `yaml`; the body via `markdown-it` with small Obsidian rules: wikilinks → links to
-  recipe windows (anchor & alias kept), dimmed if the target is unpublished; embeds → photos resized to ~800 px
-  WebP via `sharp`; the 3 `[@citations]` → plain text (or rewrite them in the vault).
-- **Publishing policy:** a `Publish: full | card | hidden` field, defaulting by Source: a URL, a book title,
-  Instagram or meal-kit sources → `card` (name, meta, tags, ingredients, your Notes, & a link to the original);
-  everything else → `full`; `todo` → `hidden`; `untried` stays published, marked "untried". The build prints the
-  count per policy.
-- **Journal:** a `Journal/` folder in the vault (& `Templates/Journal Entry.md`), one note per cook (eg.
-  `Journal/2026-10-02 Pasteis de Nata.md`), with `date`, `recipes: ["[[Pasteis de Nata]]"]`, & optionally
-  `rating` & `photo`; each recipe's entries are derived from these links.
-- **Outputs:** a compact `recipes` index (slug, title, folder, meta, tags, favourite, ingredient words, latest
-  cook) as a virtual module, with `watchDirs` for hot reload; `build/campfire/<slug>.html` per recipe,
-  `index.html` & `journal.html`.
-- **CI:** `deploy.yml` checks out `dariotrinchero/recipes` into `./recipes` (public, so no token). A small workflow
-  in the recipes repo, on push to `main`, triggers handlebody's deploy (`repository_dispatch`, which `deploy.yml`
-  listens for), using a fine-grained token scoped to handlebody (Contents: write), stored as a secret in the
-  recipes repo.
+`scripts/bakeRecipes.js` bakes the vault (see [Recipes](README.md#recipes)). Still to do:
+- **Setup:** add the `HANDLEBODY_DISPATCH_TOKEN` secret to the recipes repo, & commit its `redeploy-site.yml`.
+- **Images:** resize embeds to ~800 px WebP (eg. via `sharp`) rather than deploying them as they are.
+- **Citations:** the 3 `[@citations]` are dropped; rewrite those notes in the vault ("Source book is available in
+  Zotero" now says nothing).
+- Check the 21 recipes published in full (by the default policy) are all fine to publish, eg. `Vegan Panna Cotta`
+  (from a Woolworths box) & `Filippos' Chocolate Brownies`; give any that aren't `Publish: card`.
 
 ---
 
@@ -277,5 +265,6 @@ Add box drawing `U+2500–257F` (trees, frames, rules) to `glyphs.json`, & `♥`
 
 - A guestbook (under companion) needs somewhere to store notes, which Neocities' static hosting can't provide:
   a tiny external endpoint (eg. a Cloudflare Worker + KV) or an embedded third-party guestbook. It can come last.
+  Guestbook could use [Atabook](https://atabook.org/).
 - Photos (traveller, garden, campfire): how many, & how large? Thumbnails should be resized/dithered at build
   time, & full-size originals might be better on GitHub Pages (as with `media/`) than in Neocities' storage.

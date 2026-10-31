@@ -80,3 +80,33 @@ export interface Page extends Note {
     commands?: string[];  // commands (besides its slug) opening it from menu of destination, eg. ["eek", "rat"]
     body: string;         // HTML of body (see scripts/renderMarkdown.js)
 }
+
+// recipe of recipe vault (a vault of its own; see scripts/bakeRecipes.js), as published: in full, or as a card
+// (ingredients & notes alone, linking to its source)
+export interface Recipe {
+    slug: string;        // from title, eg. "pasteis-de-nata"
+    title: string;       // filename in vault, eg. "Pasteis de Nata"
+    folder?: string;     // category in vault, eg. "Dessert"
+    publish: "full" | "card";
+    source?: { text: string; url?: string }; // eg. "Original", or a site's name & its URL
+    time?: string;       // eg. "1h + 4h soaking time"
+    servings?: string;   // eg. "2-3", or "12 buns"
+    courses: string[];   // eg. ["main"], or ["side", "component"]
+    kinds: string[];     // meal types, eg. ["curry"]
+    unusual: string[];   // unusual ingredients, eg. ["paneer"]
+    vegan: boolean;
+    tags: string[];      // without todo, untried & favourite, which are fields of their own
+    favourite: boolean;
+    untried: boolean;
+    rating?: number;     // 1–5, in quarter steps
+    body: string;        // HTML of body, as published (see scripts/renderMarkdown.js)
+}
+
+// entry of cooking journal (in Journal/ of recipe vault): one cook, of one or more recipes
+export interface JournalEntry {
+    slug: string;        // from filename, eg. "2026-10-02-pasteis-de-nata"
+    date: string;        // eg. "2026-10-02"
+    recipes: { slug: string; title: string; published: boolean }[];
+    rating?: number;
+    body?: string;       // HTML of body (with photo, if any)
+}

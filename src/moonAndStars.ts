@@ -4,7 +4,7 @@ import type { MenuSection } from "shell";
 import type { WindowContent } from "window";
 
 import { DIM, FG } from "palette";
-import { escapeHtml } from "window";
+import { escapeHtml, stars } from "window";
 
 import BOARD_GAMES from "content/boardgames";
 import FILMS from "content/films";
@@ -100,21 +100,6 @@ const latest = <T extends Entry>(date: (entry: T) => string | undefined, then: O
  */
 const shortlisted = <T extends Entry>(then: Order<T>): Order<T> =>
     (a, b) => Number(b.shortlist ?? false) - Number(a.shortlist ?? false) || then(a, b);
-
-/**
- * Draw rating as five stars, filled in quarters (eg. "★★★★¾" for 4.75), the filled ones in their own colour, &
- * the empty ones dim.
- *
- * @param rating rating, in [0, 5]
- * @returns HTML of stars
- */
-const stars = (rating: number): string => {
-    const whole = Math.floor(rating);
-    const quarters = Math.round(4 * (rating - whole));
-    const empty = 5 - whole - (quarters > 0 ? 1 : 0);
-    return `<span class="stars">${"★".repeat(whole)}${["", "¼", "½", "¾"][quarters] ?? ""}</span>`
-        + `<span class="dim">${"☆".repeat(empty)}</span>`;
-};
 
 /**
  * Format value of field as HTML.

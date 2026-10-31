@@ -6,6 +6,7 @@ import { context, build } from "esbuild";
 import { glsl } from "esbuild-plugin-glsl";
 import { bakeContent } from "./bakeContent.js";
 import { bakeQR } from "./bakeQR.js";
+import { RECIPES_DIR, bakeRecipes } from "./bakeRecipes.js";
 import { subsetToGlyphSet } from "./subsetFont.js";
 import { describe, validateVault } from "./validateContent.js";
 
@@ -87,6 +88,36 @@ const buildOptions = {
                         loader: "json",
                         watchDirs: [ dir ],
                         watchFiles: [ ...files, ...sources ],
+                    };
+                });
+            }
+        },
+        {
+            name: "bake-recipes",
+            setup(build) {
+                // imports of "recipes" give the recipe vault (see bakeRecipes.js), bundled as JSON (& rebuilt when
+                // recipes are edited, added, or removed), & deploy images embedded in what is published; dev builds
+                // without a vault (see RECIPES_DIR) go without recipes, & production builds fail
+                build.onResolve({ filter: /^recipes$/ }, ({ path }) => ({ namespace: "recipes", path }));
+                build.onLoad({ filter: /.*/, namespace: "recipes" }, async () => {
+                    if (!isProd && !existsSync(RECIPES_DIR)) return {
+                        contents: JSON.stringify({ journal: [], recipes: [] }),
+                        loader: "json",
+                        warnings: [ { text: `No recipe vault at ${RECIPES_DIR} (set RECIPES_DIR); building without` } ],
+                        watchDirs: [ dirname(RECIPES_DIR) ],
+                    };
+                    const { attachments, counts, dirs, files, journal, recipes } = await bakeRecipes(RECIPES_DIR);
+                    attachments.forEach(({ from, to }) => {
+                        mkdirSync(dirname(join("build", to)), { recursive: true });
+                        copyFileSync(from, join("build", to));
+                    });
+                    console.log(` ✔ Recipes: ${counts.full} in full, ${counts.card} as cards, ${counts.hidden} hidden; ${
+                        journal.length} journal entries`);
+                    return {
+                        contents: JSON.stringify({ journal, recipes }),
+                        loader: "json",
+                        watchDirs: dirs,
+                        watchFiles: [ ...files, ...attachments.map(({ from }) => from) ],
                     };
                 });
             }

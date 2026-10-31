@@ -150,3 +150,6 @@ content/.trash/
 
 # Python bytecode (tools/handle/)
 __pycache__/
+
+# recipe vault, checked out here in CI (see .github/workflows/deploy.yml)
+/recipes/
