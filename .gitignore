@@ -148,8 +148,6 @@ vite.config.ts.timestamp-*
 content/.obsidian/workspace*.json
 content/.trash/
 
-# Python bytecode (tools/handle/)
-__pycache__/
-
-# recipe vault, checked out here in CI (see .github/workflows/deploy.yml)
+# recipe vault & media lists, checked out here in CI (see .github/workflows/deploy.yml)
 /recipes/
+/lists/

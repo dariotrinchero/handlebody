@@ -4,11 +4,12 @@ on:
   push:
     branches:
       - main
-  # sent by the recipe vault's repo (dariotrinchero/recipes) on pushes to its main branch, so that recipes edited
-  # there reach the site (see "Recipes" in README.md)
+  # sent by the recipe vault's repo (dariotrinchero/recipes) & the media lists' (dariotrinchero/media-lists) on pushes
+  # to their main branches, so that what is edited there reaches the site (see "Recipes" & "Media lists" in README.md)
   repository_dispatch:
     types:
       - recipes-updated
+      - lists-updated
   workflow_dispatch:
 
 jobs:
@@ -41,6 +42,9 @@ jobs:
   build-and-deploy:
     needs: deploy-media
     runs-on: ubuntu-latest
+    env:
+      RECIPES_DIR: recipes
+      LISTS_DIR: lists
 
     steps:
       - uses: actions/checkout@v5
@@ -51,6 +55,14 @@ jobs:
         with:
           repository: dariotrinchero/recipes
           path: recipes
+
+      # the media lists (public too), baked into moon & stars & realm of forms (see scripts/bakeContent.js), & whose
+      # shared validator cases the tests run
+      - name: Check out media lists
+        uses: actions/checkout@v5
+        with:
+          repository: dariotrinchero/media-lists
+          path: lists
 
       - name: Set up Node.js
         uses: actions/setup-node@v5
@@ -64,8 +76,6 @@ jobs:
         run: npm test
 
       - name: Build
-        env:
-          RECIPES_DIR: recipes
         run: npm run build
 
       - name: Upload to Neocities

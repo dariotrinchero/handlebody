@@ -6,14 +6,11 @@ import type { WindowContent } from "window";
 import { DIM, FG } from "palette";
 import { escapeHtml, stars } from "window";
 
-import BOARD_GAMES from "content/boardgames";
-import FILMS from "content/films";
-import GAMES from "content/games";
-import NOVELS from "content/novels";
-import PAGES from "content/pages";
-
-// ranked lists are pages shown by moon & stars (besides any with menu entries of their own; see pages.ts)
-const LISTS = PAGES.filter(({ destination, menu }) => destination === "moon-and-stars" && menu === undefined);
+import BOARD_GAMES from "lists/boardgames";
+import FILMS from "lists/films";
+import GAMES from "lists/games";
+import LISTS from "lists/rankings"; // ranked lists
+import NOVELS from "lists/novels";
 
 // entry of any medium, & order of entries (negative if a comes first, positive if b does, & otherwise 0)
 type Entry = Novel | Film | Game | BoardGame;
@@ -44,7 +41,7 @@ interface Shelf {
 }
 
 // words belonging to a surname when they come before it (as in Le Guin, or de Beauvoir); as in handle's surname()
-// (tools/handle/handle/slugs.py), so that both order authors alike
+// (handle/handle/slugs.py, in the media lists), so that both order authors alike
 const PARTICLES = new Set([ "le", "la", "de", "du", "des", "del", "della", "di", "da", "van", "von", "der", "den",
     "ter", "ten", "st", "st." ]);
 
@@ -173,7 +170,7 @@ const indexEntry = <T extends Entry>({ byline, date, done }: Medium<T>, entry: T
     return `<li data-title="${escapeHtml(entry.title)}" data-byline="${escapeHtml(by)}">`
         + `<a href="#moon-and-stars/${entry.slug}">${escapeHtml(entry.title)}</a>`
         + `<span class="dim"><span class="byline">${escapeHtml(by)}</span>${
-            details.map(detail => ` · ${detail ?? ""}`).join("")}</span></li>`;
+            details.map(detail => `<span> · ${detail ?? ""}</span>`).join("")}</span></li>`;
 };
 
 /**

@@ -209,6 +209,15 @@ html {
     color: var(--star);
 }
 
+/* recipes that are vegan, & those not yet tried */
+.window-body .vegan {
+    color: var(--vegan);
+}
+
+.window-body .untried {
+    color: var(--untried);
+}
+
 /* fields of entry (eg. of a book), with names in a dim column at left */
 .window-body .fields {
     display: grid;
@@ -354,6 +363,33 @@ html {
     color: var(--fg);
 }
 
+/* entries keep to one line where they can: details at right (eg. "curry · 1h · vegan") fill the room the title
+   leaves, their byline (eg. meal types, or creators of a film) taking what is left after the rest & cut short to fit
+   it, so that only once the byline is gone does the title wrap; the byline counts for nothing in sizing the details
+   (width 0), & grows into room left up to its own width */
+.index li > a {
+    flex: 0 1 auto;
+}
+
+.index li > a + span {
+    display: flex;
+    flex: 1 1 auto;
+    justify-content: flex-end;
+    white-space: pre;
+}
+
+.index .byline {
+    flex: 1 1 0;
+    width: 0;
+    max-width: max-content;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.index li > a + span > :not(.byline) {
+    flex-shrink: 0;
+}
+
 /* whole row of entry follows its link */
 .index a::after {
     content: "";
@@ -426,9 +462,9 @@ html {
 }
 
 /* text within highlighted items, which otherwise keeps its own colours (eg. details of entries, or '[x]') */
-.window.keyboard:not(.hovering) .index li.selected :is(a, .dim, .match, .stars),
+.window.keyboard:not(.hovering) .index li.selected :is(a, .dim, .match, .stars, .vegan, .untried),
 .window.keyboard:not(.hovering) .checklist input:focus + span::before,
-.window.hovering .index li:hover :is(a, .dim, .match, .stars),
+.window.hovering .index li:hover :is(a, .dim, .match, .stars, .vegan, .untried),
 .window.hovering .checklist label:hover span::before {
     color: inherit;
 }

@@ -1,5 +1,5 @@
-// notes of content vault (see content/ & scripts/bakeContent.js), as bundled: frontmatter only, without empty fields
-// or drafts
+// notes of the content vault (see content/) & of the media lists (see LISTS_DIR), as baked by scripts/bakeContent.js:
+// frontmatter only, without empty fields or drafts
 
 // any note
 interface Note {
@@ -30,7 +30,7 @@ interface Finished<Status> extends Tracked<Status> {
     finished?: string;
 }
 
-// novel (or play, or short stories), from content/novels/
+// novel (or play, or short stories), from novels/ of media lists
 export interface Novel extends Finished<ReadingStatus> {
     author?: string;
     translator?: string;
@@ -43,7 +43,7 @@ export interface Novel extends Finished<ReadingStatus> {
     owned?: boolean | "wishlist"; // wishlist: not owned, but wanted
 }
 
-// film, series, or anime, from content/films/
+// film, series, or anime, from films/ of media lists
 export interface Film extends Finished<WatchingStatus> {
     kind?: "film" | "series" | "anime";
     year?: number;
@@ -52,7 +52,7 @@ export interface Film extends Finished<WatchingStatus> {
     poster?: string;
 }
 
-// video game, from content/games/
+// video game, from games/ of media lists
 export interface Game extends Finished<PlayingStatus> {
     year?: number;
     developer?: string;
@@ -62,7 +62,7 @@ export interface Game extends Finished<PlayingStatus> {
     owned?: boolean | "wishlist"; // wishlist: not owned, but wanted
 }
 
-// board game (or card game, or other tabletop game), from content/boardgames/
+// board game (or card game, or other tabletop game), from boardgames/ of media lists
 export interface BoardGame extends Tracked<BoardGameStatus> {
     year?: number;
     designer?: string;
@@ -73,11 +73,16 @@ export interface BoardGame extends Tracked<BoardGameStatus> {
     "first-played"?: string; // as precise as known (as started is)
 }
 
-// standalone page (eg. a packlist, or a ranked list), from content/pages/
+// standalone page (eg. a packlist), from content/pages/
 export interface Page extends Note {
     destination?: string; // name of destination in whose menu page appears, eg. "moon-and-stars"
     menu?: string;        // label of its own entry in menu of destination, if any, eg. "eek! a rat!!"
     commands?: string[];  // commands (besides its slug) opening it from menu of destination, eg. ["eek", "rat"]
+    body: string;         // HTML of body (see scripts/renderMarkdown.js)
+}
+
+// ranked list (eg. favourite films), from rankings/ of media lists, shown by moon & stars
+export interface Ranking extends Note {
     body: string;         // HTML of body (see scripts/renderMarkdown.js)
 }
 

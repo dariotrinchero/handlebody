@@ -17,6 +17,10 @@ const COURSES: [string, string][] = [
     ["component", "components"], ["drink", "drinks"],
 ];
 
+// marks of recipes that are vegan, & those not yet tried, each in a colour of its own
+const VEGAN_MARK = `<span class="vegan">vegan</span>`;
+const UNTRIED_MARK = `<span class="untried">untried</span>`;
+
 /**
  * Get menu of campfire: cookbook & journal, then favourite recipes (starred, beside icon where there is room).
  *
@@ -94,11 +98,14 @@ const cooksOf = (slug: string): JournalEntry[] =>
  */
 const indexEntry = ({ kinds, slug, time, title, untried, vegan }: Recipe): string => {
     const byline = kinds.join(", ");
-    const details = [time === undefined ? "" : shortTime(time), vegan ? "vegan" : "", untried ? "untried" : ""]
-        .filter(Boolean);
+    const details = [
+        time === undefined ? "" : escapeHtml(shortTime(time)),
+        vegan ? VEGAN_MARK : "",
+        untried ? UNTRIED_MARK : "",
+    ].filter(Boolean);
     return `<li data-title="${escapeHtml(title)}" data-byline="${escapeHtml(byline)}">`
         + `<a href="#campfire/${slug}">${escapeHtml(title)}</a><span class="dim"><span class="byline">${
-            escapeHtml(byline)}</span>${details.map(detail => ` · ${escapeHtml(detail)}`).join("")}</span></li>`;
+            escapeHtml(byline)}</span>${details.map(detail => `<span> · ${detail}</span>`).join("")}</span></li>`;
 };
 
 /**
@@ -154,8 +161,8 @@ const recipeBody = (recipe: Recipe): string => {
     const meta = [
         time && escapeHtml(time),
         servings && servingsText(servings),
-        vegan && "vegan",
-        untried && "untried",
+        vegan && VEGAN_MARK,
+        untried && UNTRIED_MARK,
         cooks.length > 0 && `cooked ${cooks.length.toString()}×`,
         rating !== undefined && stars(rating),
         tags.length > 0 && `<span class="accent">${tags.map(tag => `#${escapeHtml(tag)}`).join(" ")}</span>`,

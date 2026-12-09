@@ -39,6 +39,7 @@ webpage in the browser. Changes to the build scripts themselves require restarti
 - `src/whoami.ts` holds the contents of whoami: a neofetch-style card beside the nametag.
 - `src/garden.ts` holds the contents of the garden of its own (so far, only its description).
 - `src/pages.ts` adds pages of the content vault with menu entries of their own to the menus of their destinations.
+- `src/moonAndStars.ts` holds the explorers of the [media lists](#media-lists).
 - `src/shell.ts` defines the commands: their syntax highlighting, completion, & what they do.
 - `src/destinations.ts` maps groups in the QR code SVG to the destinations they link to, with their icons, commands,
   aliases, accent colours, & sounds (played by `src/ambience.ts`).
@@ -68,14 +69,52 @@ site in production builds, & the site root in dev builds (which copy `media/` in
 
 ## Content
 
-The site's writing, reading lists, films & the like live in `content/`, an Obsidian vault, whose notes are baked
-into the site at build time by `scripts/bakeContent.js`. `content/schema.yaml` gives the type of every field of
-every collection, & `scripts/validateContent.js` checks each note against it: problems fail production builds
-(naming the file & field), & only warn in dev. The templates in `content/Templates/` give each collection's
-fields (in order) & defaults, & `draft: true` keeps any note off the site.
+The site's writing, pages & the like live in `content/`, an Obsidian vault, whose notes are baked into the site at
+build time by `scripts/bakeContent.js` (as are the [media lists](#media-lists), from a vault of their own).
+`content/schema.yaml` gives the type of every field of every collection, & `scripts/validateContent.js` checks each
+note against it: problems fail production builds (naming the file & field), & only warn in dev. The templates in
+`content/Templates/` give each collection's fields (in order) & defaults, & `draft: true` keeps any note off the site.
 
 Folders go by type, & the bake script maps them to destinations, so content can move between destinations
 without moving files:
+
+| Folder | Holds | Destination |
+|---|---|---|
+| `adventures/` | one per outing | traveller |
+| `garden/` | notes on iNaturalist observations | garden |
+| `blog/` | blog posts, dated | realm-of-forms |
+| `pages/` | standalone pages (packlist, wishlist) | each names its own `destination` |
+| `attachments/` | `photos/` (Obsidian pastes here), `gpx/` | — |
+
+Pages may give themselves an entry in the menu of their destination, with `menu:` (its label, eg. `eek! a rat!!`) &
+`commands:` (names which open it while the destination is shown, besides its slug, eg. `[eek, rat]`); `src/pages.ts`
+adds these to the menus. Bodies of pages & ranked lists (alone among notes) are rendered to HTML at build time by
+`scripts/renderMarkdown.js`, which understands Obsidian's wikilinks (linking to windows of notes, in either vault) &
+embeds (eg. `![[baraka.jpg]]`, deployed at their paths in the vault, eg. `attachments/photos/baraka.jpg`).
+
+The repo is public, so all of `content/` is visible on GitHub, even what the site leaves out.
+
+Filenames are slugs, which are also the URLs (`build/<dest>/<slug>.html`), so they are unique (across both vaults),
+shell- & URL-safe, & stable when a title is corrected: `<date>-<place>` for adventures & garden
+(`2026-10-01-table-mountain`), & `<title>` for blog posts & pages. Every note has `title:` (in full) & `aliases:`
+(the short title), so typing `[[Packlist` in Obsidian inserts `[[packlist|Packlist]]`.
+
+```bash
+npm run check   # validate both vaults
+npm test        # tests of the validator (also run in CI, before building)
+```
+
+## Media lists
+
+The reading, watching & playing lists (novels, nonfiction, films, games & board games), & ranked lists of
+favourites, live in another Obsidian vault, in a repo of their own
+([dariotrinchero/media-lists](https://github.com/dariotrinchero/media-lists)), with their own schema & templates, &
+with [`handle`](https://github.com/dariotrinchero/media-lists/blob/main/handle/README.md) (`hdl`), the terminal tool
+for keeping them. The build reads them from `LISTS_DIR` (relative to this repo; by default `../media-lists`, beside
+it), & `src/` imports each folder as `lists/<folder>` (eg. `lists/novels`), as it imports `content/<folder>`. Dev
+builds without the lists go without them; production builds (& `npm run check`) fail.
+
+Where each of their collections goes on the site is set by `lists` in `content/schema.yaml`:
 
 | Folder | Holds | Destination |
 |---|---|---|
@@ -83,40 +122,15 @@ without moving files:
 | `nonfiction/` | textbooks, books & papers | realm-of-forms |
 | `films/` | films, series & anime | moon-and-stars |
 | `games/`, `boardgames/` | video games; board, card & other tabletop games | moon-and-stars |
-| `adventures/` | one per outing | traveller |
-| `garden/` | notes on iNaturalist observations | garden |
-| `blog/` | blog posts, dated | realm-of-forms |
-| `pages/` | standalone pages (packlist, wishlist) & ranked lists | each names its own `destination` |
-| `attachments/` | `covers/`, `posters/`, `photos/` (Obsidian pastes here), `gpx/` | — |
+| `rankings/` | ranked lists (eg. favourite films) | moon-and-stars, under its lists |
 
-Pages may give themselves an entry in the menu of their destination, with `menu:` (its label, eg. `eek! a rat!!`) &
-`commands:` (names which open it while the destination is shown, besides its slug, eg. `[eek, rat]`); `src/pages.ts`
-adds these to the menus. Bodies of pages (alone among notes) are rendered to HTML at build time by
-`scripts/renderMarkdown.js`, which understands Obsidian's wikilinks (linking to windows of notes) & embeds (eg.
-`![[baraka.jpg]]`, deployed at their paths in the vault, eg. `attachments/photos/baraka.jpg`).
+`scripts/validateContent.js` validates the lists against their own `schema.yaml`, by the same rules as handle, & checks
+that no two notes of either vault share a URL. Its tests also run the cases it must agree with handle on, kept in the
+lists' `handle/tests/validators.yaml` (skipped without the lists), beside cases of this vault's own collections, in
+`tests/validators.yaml`. See handle's README for what to change where when the data model changes.
 
-The repo is public, so all of `content/` is visible on GitHub, even what the site leaves out.
-
-Filenames are slugs, which are also the URLs (`build/<dest>/<slug>.html`), so they are unique, shell- &
-URL-safe, & stable when a title is corrected:
-- **novels:** `<title>-<surname>`, without any subtitle (`the-cave-saramago`).
-- **films:** `<title>-<year>` (`after-hours-1985`).
-- **nonfiction:** the item's citekey in Zotero (eg. `kripkeNamingNecessity1980`), read from Zotero, never
-  guessed.
-- **adventures & garden:** `<date>-<place>` (`2026-10-01-table-mountain`).
-- **blog & pages:** `<title>`.
-
-Every note has `title:` (in full) & `aliases:` (the short title), so typing `[[The Cave` in Obsidian inserts
-`[[the-cave-saramago|The Cave]]`.
-
-```bash
-npm run check   # validate the vault alone
-npm test        # tests of the validator (also run in CI, before building)
-```
-
-[`handle`](tools/handle/README.md), in `tools/handle/`, is a terminal tool for keeping the reading & watching lists:
-adding things (from Open Library, Zotero & Wikidata), marking them started, finished or dropped, rating them, &
-editing them, by the same rules as the build.
+In CI, `deploy.yml` checks the lists out into `./lists`. Pushes to their `main` branch redeploy the site through
+their `redeploy-site.yml` workflow (sending a `repository_dispatch`, `lists-updated`), as for recipes (below).
 
 ## Recipes
 

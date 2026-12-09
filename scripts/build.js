@@ -1,14 +1,14 @@
 import { execSync } from "child_process";
 import { copyFileSync, cpSync, existsSync, rmSync, mkdirSync, readdirSync, statSync } from "fs";
 import { readFile, writeFile } from "fs/promises";
-import { dirname, join, resolve } from "path";
+import { dirname, join } from "path";
 import { context, build } from "esbuild";
 import { glsl } from "esbuild-plugin-glsl";
 import { bakeContent } from "./bakeContent.js";
 import { bakeQR } from "./bakeQR.js";
 import { RECIPES_DIR, bakeRecipes } from "./bakeRecipes.js";
 import { subsetToGlyphSet } from "./subsetFont.js";
-import { describe, validateVault } from "./validateContent.js";
+import { CONTENT, LISTS, describe, validateSite } from "./validateContent.js";
 
 const isProd = process.argv.includes("--prod");
 
@@ -20,19 +20,23 @@ const MEDIA_URL = isProd ? "https://dariotrinchero.github.io/handlebody/" : "/";
 const INPUTS = ["content", "index.html", "media", "public", "src", "eslint.config.mjs", "tsconfig.json"];
 
 /**
- * Fingerprint inputs of build by paths, sizes & modification times of their files.
+ * Fingerprint files by their paths, sizes & modification times.
  *
- * @returns fingerprint, which changes whenever an input file is added, removed, or modified
+ * @param paths files & folders (searched throughout) to fingerprint, by default the inputs of the build
+ * @param hidden whether to include hidden files & folders (eg. .git/, or Obsidian's .obsidian/)
+ * @returns fingerprint, which changes whenever a file is added, removed, or modified
  */
-const fingerprint = () => {
+const fingerprint = (paths = INPUTS, hidden = true) => {
     const parts = [];
     const visit = path => {
         if (!existsSync(path)) return;
         const stat = statSync(path);
-        if (stat.isDirectory()) readdirSync(path).sort().forEach(name => visit(join(path, name)));
-        else parts.push(`${path}:${stat.size}:${stat.mtimeMs}`);
+        if (stat.isDirectory()) {
+            readdirSync(path).filter(name => hidden || !name.startsWith(".")).sort()
+                .forEach(name => visit(join(path, name)));
+        } else parts.push(`${path}:${stat.size}:${stat.mtimeMs}`);
     };
-    INPUTS.forEach(visit);
+    paths.forEach(visit);
     return parts.join("\n");
 };
 
@@ -71,14 +75,24 @@ const buildOptions = {
         {
             name: "bake-content",
             setup(build) {
-                // imports of "content/<folder>" give frontmatter of notes in that folder of content vault, bundled
-                // as JSON (& rebuilt when notes are edited, added, or removed), & deploy attachments embedded in
-                // bodies baked (eg. images), at the same paths as in the vault
-                build.onResolve({ filter: /^content\/[\w-]+$/ }, ({ path }) => ({ namespace: "content", path }));
+                // imports of "content/<folder>" (or "lists/<folder>") give frontmatter of notes in that folder of
+                // content vault (or of media lists; see LISTS_DIR), bundled as JSON (& rebuilt when notes are edited,
+                // added, or removed), & deploy attachments embedded in bodies baked (eg. images), at the same paths as
+                // in the vault; dev builds without the media lists go without them, & production builds fail
+                build.onResolve({ filter: /^(?:content|lists)\/[\w-]+$/ },
+                    ({ path }) => ({ namespace: "content", path }));
                 build.onLoad({ filter: /.*/, namespace: "content" }, async ({ path }) => {
-                    const dir = resolve(path);
+                    const [ vault, folder ] = path.split("/");
+                    const root = vault === "lists" ? LISTS : CONTENT;
+                    const dir = join(root, folder);
+                    if (!isProd && !existsSync(root)) return {
+                        contents: "[]",
+                        loader: "json",
+                        warnings: [ { text: `No media lists at ${root} (set LISTS_DIR); building without` } ],
+                        watchDirs: [ dirname(root) ],
+                    };
                     const { attachments, entries, files } = await bakeContent(dir);
-                    const sources = attachments.map(attachment => join("content", attachment));
+                    const sources = attachments.map(attachment => join(root, attachment));
                     attachments.forEach((attachment, i) => {
                         mkdirSync(dirname(join("build", attachment)), { recursive: true });
                         copyFileSync(sources[ i ], join("build", attachment));
@@ -97,9 +111,14 @@ const buildOptions = {
             setup(build) {
                 // imports of "recipes" give the recipe vault (see bakeRecipes.js), bundled as JSON (& rebuilt when
                 // recipes are edited, added, or removed), & deploy images embedded in what is published; dev builds
-                // without a vault (see RECIPES_DIR) go without recipes, & production builds fail
+                // without a vault (see RECIPES_DIR) go without recipes, & production builds fail. The dev server
+                // rebuilds on each request (see below), & esbuild keeps nothing a plugin loads, so the vault is only
+                // baked anew once its files change (& images, already in build, are not copied again)
+                let baked; // last result, & fingerprint of vault it was baked from
                 build.onResolve({ filter: /^recipes$/ }, ({ path }) => ({ namespace: "recipes", path }));
                 build.onLoad({ filter: /.*/, namespace: "recipes" }, async () => {
+                    const vault = existsSync(RECIPES_DIR) ? fingerprint([ RECIPES_DIR ], false) : undefined;
+                    if (baked && vault !== undefined && baked.vault === vault) return baked.result;
                     if (!isProd && !existsSync(RECIPES_DIR)) return {
                         contents: JSON.stringify({ journal: [], recipes: [] }),
                         loader: "json",
@@ -113,12 +132,14 @@ const buildOptions = {
                     });
                     console.log(` ✔ Recipes: ${counts.full} in full, ${counts.card} as cards, ${counts.hidden} hidden; ${
                         journal.length} journal entries`);
-                    return {
+                    const result = {
                         contents: JSON.stringify({ journal, recipes }),
                         loader: "json",
                         watchDirs: dirs,
                         watchFiles: [ ...files, ...attachments.map(({ from }) => from) ],
                     };
+                    baked = { result, vault };
+                    return result;
                 });
             }
         },
@@ -131,7 +152,7 @@ const buildOptions = {
 
                 // validate content, typecheck & lint (content & lint errors only block production builds)
                 build.onStart(async () => {
-                    const inputs = isProd ? undefined : fingerprint();
+                    const inputs = isProd ? undefined : fingerprint() + fingerprint([ LISTS ], false);
                     unchanged = inputs !== undefined && inputs === lastInputs;
                     if (unchanged) return { errors: lastErrors };
                     lastInputs = inputs;
@@ -148,7 +169,7 @@ const buildOptions = {
                         if (isProd) errors.push({ text: "ESLint linting failed; skipping build" });
                         else console.log("ESLint linting failed; building anyway...");
                     }
-                    const problems = await validateVault();
+                    const problems = await validateSite();
                     problems.forEach(problem => console.error(describe(problem)));
                     if (problems.length > 0) {
                         if (isProd) errors.push({ text: "Content validation failed; skipping build" });

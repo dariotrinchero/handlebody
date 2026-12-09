@@ -37,4 +37,6 @@ export const DIM = scale(FG, 0.6);            // secondary, eg. arguments
 export const GHOST = scale(FG, 0.35);         // suggested but not typed, eg. completions & hints
 export const ERROR: RGB = [0.86, 0.26, 0.26]; // unknown commands & error messages
 export const STAR: RGB = [0.95, 0.78, 0.25]; // filled stars of ratings
+export const VEGAN: RGB = [0.49, 0.80, 0.37]; // vegan recipes
+export const UNTRIED: RGB = [0.45, 0.70, 0.95]; // recipes not yet tried
 export const INVERSE: RGB = [0.05, 0.05, 0.05]; // text in inverse video, on accent colour (eg. hovered links)

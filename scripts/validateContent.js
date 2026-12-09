@@ -1,11 +1,13 @@
 /**
- * Validator for the content vault (see content/), checking every note against content/schema.yaml: its slug, its
+ * Validator for the site's two vaults, the content vault (see content/) & the media lists (a vault of their own, in
+ * another repo; see "Media lists" in README.md), checking every note against its vault's schema.yaml: its slug, its
  * fields' types & values, & whether its status agrees with its dates. Also checks the templates list the schema's
- * fields, attachments exist, & no two notes share a URL. handle (tools/handle/) implements the same rules in Python;
- * tests/validators.yaml holds cases both must agree on.
+ * fields, attachments exist, & no two notes share a URL (or, in a vault alone, a slug). handle (in the media lists)
+ * implements the same rules in Python; the lists' handle/tests/validators.yaml holds cases both must agree on.
  *
- * Run directly (npm run check) to validate the vault, exiting with failure if anything is wrong: `node
- * scripts/validateContent.js [--json] [vault]`, where --json prints the problems as JSON instead (for handle's tests).
+ * Run directly (npm run check) to validate both vaults, exiting with failure if anything is wrong: `node
+ * scripts/validateContent.js [--json] [vault]`, where a vault given is validated alone, & --json prints the problems
+ * as JSON instead (for handle's tests).
  */
 
 import { existsSync } from "fs";
@@ -14,11 +16,11 @@ import { basename, join, relative, resolve } from "path";
 import { fileURLToPath } from "url";
 import { parse } from "yaml";
 
-export const CONTENT = resolve(fileURLToPath(import.meta.url), "../../content");
+const ROOT = resolve(fileURLToPath(import.meta.url), "../..");
+export const CONTENT = join(ROOT, "content");
+// path of media lists, from LISTS_DIR (relative to repo root, as in CI), by default beside this repo
+export const LISTS = resolve(ROOT, process.env.LISTS_DIR ?? "../media-lists");
 export const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/;
-
-// folders of vault holding no collection
-const NOT_COLLECTIONS = new Set([ "Templates", "Bases", "attachments" ]);
 
 /**
  * Read schema of vault, giving each collection the fields shared by those with a status, & a list of templates.
@@ -33,6 +35,24 @@ export const loadSchema = async (contentDir = CONTENT) => {
         collection.templates = [ collection.template ].flat();
     }
     return schema;
+};
+
+/**
+ * Read schemas of the site's vaults: the content vault's, & the media lists' (if there), each of whose collections is
+ * given the destination named in the content vault's `lists` (if any).
+ *
+ * @returns path & schema of each vault there, the content vault first
+ */
+export const loadVaults = async () => {
+    const content = await loadSchema(CONTENT);
+    const vaults = [ { dir: CONTENT, schema: content } ];
+    if (existsSync(LISTS)) {
+        const lists = await loadSchema(LISTS);
+        for (const [ name, collection ] of Object.entries(lists.collections))
+            collection.destination = content.lists?.[ name ];
+        vaults.push({ dir: LISTS, schema: lists });
+    }
+    return vaults;
 };
 
 // field values that say nothing (eg. "rating:" not yet filled in)
@@ -184,7 +204,7 @@ export const checkEntry = (schema, name, slug, fields) => {
     // status must agree with dates & flags: its role may forbid some (eg. nothing in the backlog is started), which
     // must then be empty (or a flag, false)
     const role = Object.keys(collection.status ?? {}).find(role => collection.status[role] === fields.status);
-    for (const key of schema.roles[role]?.forbids ?? [])
+    for (const key of schema.roles?.[role]?.forbids ?? [])
         if (fields[key] !== false && !isEmpty(fields[key]))
             problem(key, `should be ${fields[key] === true ? "false" : "empty"} while ${fields.status}`);
     const { started, finished } = fields;
@@ -213,12 +233,14 @@ const templateKeys = text => [ ...(FRONTMATTER.exec(text)?.[ 1 ] ?? "").matchAll
  * Validate every note in vault, & its templates.
  *
  * @param contentDir path of vault
+ * @param schema schema of vault, by default its own (as from loadSchema)
+ * @param urls URLs of notes already validated (in another vault), which are added to: "<destination>/<slug>" (or the
+ *        slug alone, without a destination) → file
  * @returns problems, each naming file (from vault), field (or "slug", or undefined), & what is wrong
  */
-export const validateVault = async (contentDir = CONTENT) => {
-    const schema = await loadSchema(contentDir);
+export const validateVault = async (contentDir = CONTENT, schema = undefined, urls = new Map()) => {
+    schema ??= await loadSchema(contentDir);
     const problems = [];
-    const urls = new Map(); // "<destination>/<slug>" → file
 
     for (const [ name, collection ] of Object.entries(schema.collections)) {
         const fields = Object.keys(collection.fields);
@@ -267,36 +289,56 @@ export const validateVault = async (contentDir = CONTENT) => {
                 else seen[i].set(together, file);
             });
 
-            // URLs (build/<destination>/<slug>.html) must be unique
-            const url = `${collection.destination ?? frontmatter.destination}/${slug}`;
+            // slugs must be unique: across the vault (as wikilinks name notes by them), or where a destination is
+            // given, as URLs (build/<destination>/<slug>.html)
+            const destination = collection.destination ?? frontmatter.destination;
+            const url = destination ? `${destination}/${slug}` : slug;
             if (urls.has(url))
                 problems.push({ file, field: "slug", message: `clashes with ${urls.get(url)} (both at ${url})` });
             else urls.set(url, file);
         }
     }
 
+    const others = new Set(schema[ "other-folders" ] ?? []); // folders of vault holding no collection
     for (const entry of await readdir(contentDir, { withFileTypes: true }))
-        if (entry.isDirectory() && !entry.name.startsWith(".") && !NOT_COLLECTIONS.has(entry.name)
+        if (entry.isDirectory() && !entry.name.startsWith(".") && !others.has(entry.name)
             && !schema.collections[entry.name])
             problems.push({ file: entry.name, message: "is not a collection in schema.yaml" });
     return problems;
 };
 
 /**
- * Describe problem found in vault, eg. "content/novels/the-cave-saramago.md: isbn has a bad checksum".
+ * Validate both of the site's vaults (see loadVaults), together, so that no two of their notes share a URL.
  *
- * @param problem problem, from validateVault
- * @param contentDir path of vault
+ * @returns problems, as from validateVault, each also naming its vault (dir); if the media lists aren't there, that
+ *          is a problem
+ */
+export const validateSite = async () => {
+    const vaults = await loadVaults();
+    const urls = new Map();
+    const problems = [];
+    for (const { dir, schema } of vaults)
+        problems.push(...(await validateVault(dir, schema, urls)).map(problem => ({ ...problem, dir })));
+    if (!existsSync(LISTS)) problems.push({ dir: LISTS, file: "", message: "has no media lists (set LISTS_DIR)" });
+    return problems;
+};
+
+/**
+ * Describe problem found in vault, eg. "../media-lists/novels/the-cave-saramago.md: isbn has a bad checksum".
+ *
+ * @param problem problem, from validateVault (or validateSite, naming its vault)
+ * @param contentDir path of vault (if problem doesn't name one)
  * @returns description
  */
-export const describe = ({ file, field, message }, contentDir = CONTENT) =>
-    `${relative(process.cwd(), join(contentDir, file))}: ${field ? `${field} ` : ""}${message}`;
+export const describe = ({ dir, file, field, message }, contentDir = CONTENT) =>
+    `${relative(process.cwd(), join(dir ?? contentDir, file)) || "."}: ${field ? `${field} ` : ""}${message}`;
 
 if (process.argv[ 1 ] === fileURLToPath(import.meta.url)) {
     const args = process.argv.slice(2);
     const json = args.includes("--json");
-    const contentDir = resolve(args.find(arg => !arg.startsWith("--")) ?? CONTENT);
-    const problems = await validateVault(contentDir);
+    const vault = args.find(arg => !arg.startsWith("--"));
+    const contentDir = vault === undefined ? undefined : resolve(vault);
+    const problems = contentDir === undefined ? await validateSite() : await validateVault(contentDir);
     if (json) console.log(JSON.stringify(problems));
     else problems.forEach(problem => console.error(describe(problem, contentDir)));
     if (!json) console.log(problems.length ? `✘ ${problems.length} problem${problems.length === 1 ? "" : "s"} in content`

@@ -8,29 +8,36 @@ declare module "*.svg" { // QR code SVGs are baked into module data at compile t
 	export default value;
 }
 
-// frontmatter of notes in folders of content vault is baked into module data at compile time
+// frontmatter of notes in folders of content vault (content/<folder>) & of media lists (lists/<folder>; see
+// LISTS_DIR) is baked into module data at compile time
 
-declare module "content/novels" {
+declare module "lists/novels" {
 	import type { Novel } from "types/content";
 	const value: Novel[];
 	export default value;
 }
 
-declare module "content/films" {
+declare module "lists/films" {
 	import type { Film } from "types/content";
 	const value: Film[];
 	export default value;
 }
 
-declare module "content/games" {
+declare module "lists/games" {
 	import type { Game } from "types/content";
 	const value: Game[];
 	export default value;
 }
 
-declare module "content/boardgames" {
+declare module "lists/boardgames" {
 	import type { BoardGame } from "types/content";
 	const value: BoardGame[];
+	export default value;
+}
+
+declare module "lists/rankings" {
+	import type { Ranking } from "types/content";
+	const value: Ranking[];
 	export default value;
 }
 
