@@ -6,11 +6,11 @@ year: 2021
 director: Mamoru Hosoda
 tmdb: movie/776305
 poster:
-status: to-watch
-started:
-finished:
-rating:
-shortlist: true
+status: dnf
+started: 2026-11-01
+finished: 2026-11-01
+rating: 2
+shortlist: false
 recommended-by:
-tags: []
+tags: [animated, virtual-reality]
 ---

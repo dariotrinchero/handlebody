@@ -6,12 +6,12 @@ developer: Mega Crit
 platform:
 igdb: slay-the-spire-ii
 cover:
-status: to-play
-started:
+status: endless
+started: 2026-12-09
 finished:
-rating:
+rating: 5
 owned: wishlist
-shortlist: true
+shortlist: false
 recommended-by:
 tags: [roguelite, deckbuilder]
 ---

@@ -9,8 +9,8 @@ year: 2003
 isbn: "9780552149419"
 pages: 494
 cover: attachments/covers/monstrous-regiment-pratchett.jpg
-status: to-read
-started:
+status: reading
+started: 2026-12-05
 finished:
 rating:
 owned: false

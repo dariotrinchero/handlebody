@@ -9,7 +9,7 @@ poster:
 status: watched
 started:
 finished: 2020-12-06
-rating:
+rating: 5
 shortlist: false
 recommended-by:
 tags: []

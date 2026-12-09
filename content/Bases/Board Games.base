@@ -2,7 +2,7 @@ filters:
   and:
     - file.inFolder("boardgames")
 formulas:
-  stars: 'if(rating.isEmpty(), "", "★".repeat(rating.floor()) + if(rating - rating.floor() == 0.25, "¼", if(rating - rating.floor() == 0.5, "½", if(rating - rating.floor() == 0.75, "¾", ""))))'
+  stars: if(rating.isEmpty(), "", "★".repeat(rating.floor()) + if(rating - rating.floor() == 0.25, "¼", if(rating - rating.floor() == 0.5, "½", if(rating - rating.floor() == 0.75, "¾", ""))))
 properties:
   formula.stars:
     displayName: Rating
@@ -26,6 +26,10 @@ views:
         direction: DESC
       - property: title
         direction: ASC
+    columnSize:
+      note.title: 493
+      note.designer: 337
+      note.tags: 351
   - type: table
     name: Played
     filters:

@@ -6,11 +6,11 @@ year: 2026
 director: Nathan Fielder & Lance Oppenheim
 tmdb: movie/1765072
 poster:
-status: to-watch
+status: watched
 started:
-finished:
-rating:
-shortlist: true
+finished: 2026-12-05
+rating: 5
+shortlist: false
 recommended-by:
 tags: []
 ---

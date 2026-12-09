@@ -8,7 +8,7 @@ tmdb:
 poster:
 status: watched
 started:
-finished:
+finished: "2026"
 rating: 4.5
 shortlist: false
 recommended-by:

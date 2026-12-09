@@ -14,7 +14,7 @@ started:
 finished:
 rating:
 owned: false
-shortlist: false
-recommended-by:
+shortlist: true
+recommended-by: MK
 tags: [fantasy]
 ---

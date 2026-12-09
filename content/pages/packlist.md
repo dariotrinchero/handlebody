@@ -2,6 +2,8 @@
 title: Backpacking Packlist
 aliases: [Packlist]
 destination: traveller
+menu: packlist
+commands: [packlist, inventory]
 draft: false
 ---
 
